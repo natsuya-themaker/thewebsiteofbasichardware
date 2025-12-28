@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardware Master Class: Interactive Deep Dive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+        .component-btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .component-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .component-btn.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+        }
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Nerdy Mode Styles - Enhanced for Readability */
+        .nerdy-container {
+            background-color: #0f172a; /* Slate-900 */
+            color: #cbd5e1; /* Slate-300 */
+            font-family: 'Kanit', sans-serif;
+            border: 1px solid #334155;
+        }
+        .nerdy-header {
+            background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+        }
+        .nerdy-content h4 {
+            color: #60a5fa; /* Blue-400 */
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            border-left: 3px solid #60a5fa;
+            padding-left: 0.75rem;
+            font-size: 1.1em;
+        }
+        .nerdy-content h4:first-child { margin-top: 0; }
+        .nerdy-content ul {
+            list-style-type: none;
+            padding-left: 0;
+            margin-bottom: 1rem;
+        }
+        .nerdy-content li {
+            position: relative;
+            padding-left: 1.25rem;
+            margin-bottom: 0.5rem;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+        .nerdy-content li::before {
+            content: "▹";
+            position: absolute;
+            left: 0;
+            color: #94a3b8;
+        }
+        .nerdy-content strong {
+            color: #e2e8f0; /* Slate-200 */
+            font-weight: 600;
+        }
+        /* Scrollbar for Nerdy Content */
+        .nerdy-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .nerdy-scroll::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .nerdy-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        .nerdy-scroll::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- Navbar -->
+    <nav class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🖥️</span>
+                <span class="font-bold text-xl text-slate-800 tracking-tight">Hardware<span class="text-blue-600">Mastery</span></span>
+            </div>
+            <div class="hidden md:flex space-x-6 text-sm font-medium text-slate-600">
+                <a href="#explorer" class="hover:text-blue-600 transition">Hardware Explorer</a>
+                <a href="#analysis" class="hover:text-blue-600 transition">Memory Analysis</a>
+                <a href="#guide" class="hover:text-blue-600 transition">Buying Guide</a>
+            </div>
+            <button id="mobile-menu-btn" class="md:hidden text-slate-600 p-2">☰</button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t px-4 py-3 space-y-3 shadow-lg">
+            <a href="#explorer" class="block text-slate-600 font-medium">Hardware Explorer</a>
+            <a href="#analysis" class="block text-slate-600 font-medium">Memory Analysis</a>
+            <a href="#guide" class="block text-slate-600 font-medium">Buying Guide</a>
+        </div>
+    </nav>
+
+    <!-- Header Section -->
+    <header class="pt-16 pb-12 text-center px-4 max-w-4xl mx-auto">
+        <h1 class="text-3xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">
+            ส่วนประกอบพื้นฐานของคอมพิวเตอร์ (Hardware)<br>
+            <span class="text-blue-600 text-2xl md:text-4xl">From Basic to Architecture</span>
+        </h1>
+        <p class="text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
+            เรียนรู้การทำงานของฮาร์ดแวร์ตั้งแต่หน้าที่พื้นฐานไปจนถึงสถาปัตยกรรมภายใน 
+            พร้อมโหมด <span class="font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded">Nerdy Mode</span> สำหรับผู้ที่ต้องการข้อมูลเชิงลึกทางวิศวกรรม
+        </p>
+    </header>
+
+    <!-- Main Explorer Interface -->
+    <section id="explorer" class="max-w-7xl mx-auto px-4 pb-20">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col lg:flex-row min-h-[600px]">
+            
+            <!-- Sidebar Navigation -->
+            <div class="w-full lg:w-1/4 bg-slate-50 border-r border-slate-200 p-4 flex flex-col gap-2 overflow-y-auto">
+                <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-2">Components</div>
+                
+                <button onclick="loadComponent('cpu')" class="component-btn active w-full text-left px-4 py-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 font-medium flex items-center gap-3">
+                    <span class="text-xl">🧠</span> CPU
+                </button>
+                <button onclick="loadComponent('memory')" class="component-btn w-full text-left px-4 py-3 rounded-xl border border-transparent hover:bg-white text-slate-600 font-medium flex items-center gap-3">
+                    <span class="text-xl">💾</span> Memory & Storage
+                </button>
+                <button onclick="loadComponent('output')" class="component-btn w-full text-left px-4 py-3 rounded-xl border border-transparent hover:bg-white text-slate-600 font-medium flex items-center gap-3">
+                    <span class="text-xl">🖥️</span> Output & GPU
+                </button>
+                <button onclick="loadComponent('connect')" class="component-btn w-full text-left px-4 py-3 rounded-xl border border-transparent hover:bg-white text-slate-600 font-medium flex items-center gap-3">
+                    <span class="text-xl">🔌</span> Connect & Bus
+                </button>
+                <button onclick="loadComponent('input')" class="component-btn w-full text-left px-4 py-3 rounded-xl border border-transparent hover:bg-white text-slate-600 font-medium flex items-center gap-3">
+                    <span class="text-xl">⌨️</span> Input Devices
+                </button>
+                <button onclick="loadComponent('power')" class="component-btn w-full text-left px-4 py-3 rounded-xl border border-transparent hover:bg-white text-slate-600 font-medium flex items-center gap-3">
+                    <span class="text-xl">⚡</span> Power & Cool
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div class="w-full lg:w-3/4 relative flex flex-col">
+                <!-- Toolbar -->
+                <div class="h-16 border-b border-slate-100 flex items-center justify-between px-6 bg-white shrink-0">
+                    <h2 id="comp-title" class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <!-- JS injected -->
+                    </h2>
+                    
+                    <!-- Nerdy Toggle -->
+                    <label class="flex items-center cursor-pointer gap-3 group">
+                        <span class="text-sm font-medium text-slate-500 group-hover:text-slate-700 transition">Normal</span>
+                        <div class="relative">
+                            <input type="checkbox" id="nerdy-toggle" class="sr-only" onchange="toggleMode()">
+                            <div class="block bg-slate-200 w-14 h-8 rounded-full transition-colors duration-300 ease-in-out group-hover:bg-slate-300"></div>
+                            <div id="toggle-dot" class="dot absolute left-1 top-1 bg-white w-6 h-6 rounded-full transition-transform duration-300 ease-in-out shadow-sm flex items-center justify-center text-[10px]">🤓</div>
+                        </div>
+                        <span class="text-sm font-bold text-slate-400 group-hover:text-blue-600 transition" id="nerdy-label">Nerdy Mode</span>
+                    </label>
+                </div>
+
+                <!-- Scrollable Content -->
+                <div class="flex-grow p-6 md:p-10 overflow-y-auto bg-slate-50/50 relative">
+                    
+                    <!-- Normal Content (Default) -->
+                    <div id="normal-view" class="fade-in max-w-3xl mx-auto">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-6">
+                            <!-- Image Placeholder -->
+                            <div class="mb-6 rounded-xl overflow-hidden shadow-lg border border-slate-100">
+                                <img id="comp-image" src="" alt="ภาพตัวอย่างส่วนประกอบ" class="w-full h-48 object-cover object-center bg-slate-200" onerror="this.src='https://placehold.co/600x200/e2e8f0/94a3b8?text=Image+Not+Found'">
+                            </div>
+                            <p id="comp-desc" class="text-lg text-slate-700 leading-relaxed italic border-l-4 border-blue-400 pl-4"></p>
+                        </div>
+                        <div id="comp-basic-details" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- JS injected cards -->
+                        </div>
+                    </div>
+
+                    <!-- Nerdy Content (Hidden by default) -->
+                    <div id="nerdy-view" class="hidden opacity-0 transform translate-y-4 transition-all duration-300 absolute inset-0 p-6 md:p-10 overflow-y-auto bg-slate-900 z-10 nerdy-scroll">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="flex items-center gap-2 mb-6 border-b border-slate-700 pb-4">
+                                <span class="bg-blue-600 text-white text-xs font-mono px-2 py-1 rounded">DEEP_DIVE_ENABLED</span>
+                                <span class="text-slate-400 font-mono text-xs">Loading technical specifications...</span>
+                            </div>
+                            <div id="nerdy-content-text" class="nerdy-content text-slate-300">
+                                <!-- JS Injected HTML -->
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Memory Analysis Section (with Comparison Table) -->
+    <section id="analysis" class="py-16 bg-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-bold text-slate-800">Memory Hierarchy Analysis</h2>
+                <p class="text-lg text-slate-500 mt-2">วิเคราะห์ความสัมพันธ์และสรุปความแตกต่างของ RAM และ Storage</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+                
+                <!-- Chart Section -->
+                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-inner">
+                    <h3 class="font-bold text-xl text-slate-700 mb-4 border-b pb-2">เปรียบเทียบคุณสมบัติ (คะแนน 1-100)</h3>
+                    <div class="chart-container">
+                        <canvas id="memoryChart"></canvas>
+                    </div>
+                    <p class="mt-6 text-sm text-slate-600">
+                        <span class="font-semibold text-blue-600">สรุป:</span> RAM เน้นความเร็วสูงสุดเพื่อการประมวลผลทันที, Storage เน้นความจุและความคงทนของข้อมูล
+                    </p>
+                </div>
+                
+                <!-- Comparison Table -->
+                <div>
+                    <h3 class="font-bold text-xl text-slate-700 mb-4 border-b pb-2">สรุปความแตกต่าง (RAM vs. Storage)</h3>
+                    <table class="w-full text-left table-auto border-collapse">
+                        <thead>
+                            <tr class="bg-blue-50 text-blue-700 font-semibold text-sm border-b border-blue-200">
+                                <th class="p-3">คุณสมบัติ</th>
+                                <th class="p-3">RAM (หน่วยความจำหลัก)</th>
+                                <th class="p-3">Storage (หน่วยเก็บข้อมูล)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                                <td class="p-3 font-medium">หน้าที่หลัก</td>
+                                <td class="p-3">เป็นพื้นที่ทำงาน (Workspace) ของ CPU</td>
+                                <td class="p-3">เก็บโปรแกรมและไฟล์อย่างถาวร (Library)</td>
+                            </tr>
+                            <tr class="border-b border-slate-100 hover:bg-slate-50 bg-slate-50">
+                                <td class="p-3 font-medium">สถานะข้อมูล</td>
+                                <td class="p-3 text-red-600 font-semibold">ชั่วคราว (Volatile)</td>
+                                <td class="p-3 text-green-600 font-semibold">ถาวร (Non-Volatile)</td>
+                            </tr>
+                            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                                <td class="p-3 font-medium">ความเร็วในการเข้าถึง</td>
+                                <td class="p-3">สูงมาก (ระดับ Nanoseconds)</td>
+                                <td class="p-3">ต่ำกว่า (ระดับ Microseconds - Milliseconds)</td>
+                            </tr>
+                            <tr class="border-b border-slate-100 hover:bg-slate-50 bg-slate-50">
+                                <td class="p-3 font-medium">หน่วยวัดหลัก</td>
+                                <td class="p-3">GB, MHz, CAS Latency (CL)</td>
+                                <td class="p-3">TB, MB/s (Read/Write Speed)</td>
+                            </tr>
+                            <tr class="hover:bg-slate-50">
+                                <td class="p-3 font-medium">ผลกระทบต่อประสิทธิภาพ</td>
+                                <td class="p-3">ทำให้โปรแกรมเปิดพร้อมกันได้เยอะ ไม่เกิดอาการคอขวดระหว่าง CPU/GPU</td>
+                                <td class="p-3">มีผลต่อความเร็วในการบูตเครื่อง/โหลดเกม/เปิดไฟล์</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Spec Wizard: Buying Guide Section -->
+    <section id="guide" class="py-16 bg-slate-100">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-bold text-slate-800">Spec Wizard: Buying Guide</h2>
+                <p class="text-lg text-slate-600 mt-2">แนวทางการเลือกซื้อ CPU และ GPU ให้เหมาะสมกับการใช้งานจริง</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-lg">
+                <!-- Tabs for Usage Scenarios -->
+                <div class="flex flex-wrap border-b border-slate-200 mb-6" id="usage-tabs">
+                    <button class="tab-btn active-tab px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-t-lg transition" onclick="showGuide('general')">
+                        📚 การใช้งานทั่วไป
+                    </button>
+                    <button class="tab-btn px-4 py-2 text-sm font-semibold text-slate-600 hover:text-blue-600 transition" onclick="showGuide('creative')">
+                        🎨 งานสร้างสรรค์ (Creative Work)
+                    </button>
+                    <button class="tab-btn px-4 py-2 text-sm font-semibold text-slate-600 hover:text-blue-600 transition" onclick="showGuide('gaming')">
+                        🎮 เล่นเกมประสิทธิภาพสูง
+                    </button>
+                </div>
+                
+                <!-- Content Display Area -->
+                <div id="guide-content-display">
+                    <!-- JS Injected Content based on selection -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-10 border-t border-slate-800 mt-12">
+        <div class="max-w-6xl mx-auto px-4 text-center">
+            <div class="mb-4">
+                <span class="text-2xl">👩‍💻</span>
+            </div>
+            <p class="text-sm font-medium text-slate-300">Created by</p>
+            <p class="text-lg font-bold text-white mt-1">นางสาวณัฏฐภัทรสรณ์ สีละพันธุ์</p>
+            <p class="text-xs text-slate-600 mt-6">Interactive Web Report © 2025</p>
+        </div>
+    </footer>
+
+    <script>
+        // ฟังก์ชันสร้าง URL ภาพ Placeholder
+        function getPlaceholderUrl(category) {
+            const base = "https://placehold.co/600x200/4f46e5/ffffff?text=";
+            switch(category) {
+                case 'cpu': return base + "CPU+%2B+Heatsink";
+                case 'memory': return base + "RAM+%2B+SSD";
+                case 'output': return base + "GPU+%2B+Monitor";
+                case 'connect': return base + "Motherboard";
+                case 'input': return base + "Keyboard+%2B+Mouse";
+                case 'power': return base + "PSU+%2B+Fan";
+                default: return base + "Hardware+Component";
+            }
+        }
+        
+        // --- DATA STORE ---
+        const hardwareData = {
+            cpu: {
+                title: "Central Processing Unit (CPU)",
+                desc: "สมองของคอมพิวเตอร์ ทำหน้าที่คิดคำนวณและสั่งการทุกอย่างในระบบ",
+                imageUrl: getPlaceholderUrl('cpu'),
+                basic: [
+                    { label: "หน้าที่", val: "ประมวลผลคำสั่ง (Fetch, Decode, Execute)" },
+                    { label: "ความเร็ว", val: "วัดเป็น Clock Speed (GHz)" },
+                    { label: "ส่วนประกอบ", val: "Control Unit, ALU, Cache" },
+                    { label: "ตัวอย่าง", val: "Intel Core i3/i5/i7/i9, AMD Ryzen" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>หน่วยประมวลผลกลาง (CPU)</h4>
+                    <p>CPU คือชิปบนเมนบอร์ดที่เป็นศูนย์กลางการคำนวณ วัดประสิทธิภาพจาก <strong>Clock Speed (GHz)</strong> และจำนวน <strong>Cores</strong> (ยิ่งเยอะยิ่งทำงาน Multitask ดี)</p>
+                    
+                    <h4>Architecture & Operation</h4>
+                    <ul>
+                        <li><strong>สถาปัตยกรรม (Architecture):</strong> สร้างตามชุดคำสั่ง (ISA) เช่น <strong>x86/x64</strong> (Intel/AMD) ซึ่งซับซ้อนแต่ทรงพลัง หรือ <strong>ARM</strong> (Apple Silicon/Mobile) ที่ประหยัดพลังงาน</li>
+                        <li><strong>Fetch-Decode-Execute Cycle:</strong> วงรอบการทำงานพื้นฐาน
+                            <br>▹ <strong>Fetch:</strong> ดึงคำสั่งจาก RAM หรือ Cache
+                            <br>▹ <strong>Decode:</strong> แปลความหมายรหัสคำสั่ง (RISC/CISC)
+                            <br>▹ <strong>Execute:</strong> ส่งให้ ALU (Arithmetic Logic Unit) คำนวณ</li>
+                    </ul>
+
+                    <h4>Cache Memory (L1, L2, L3)</h4>
+                    <p>หน่วยความจำ SRAM ความเร็วสูงมากที่ฝังใน CPU เพื่อลดเวลาที่ CPU ต้องรอข้อมูลจาก RAM (Low Latency Access)</p>
+                    <ul>
+                        <li><strong>L1 (Instruction/Data Cache):</strong> เล็กสุด เร็วสุด (อยู่ติด Core)</li>
+                        <li><strong>L2 (Shared Cache):</strong> ใหญ่ขึ้น ช้าลงนิดหน่อย มักจะเฉพาะเจาะจงกับแต่ละ Core</li>
+                        <li><strong>L3 (Victim Cache):</strong> ใหญ่สุด แชร์ร่วมกันทุก Core (Smart Cache) เป็นด่านสุดท้ายก่อนออกไป RAM</li>
+                    </ul>
+                `
+            },
+            memory: {
+                title: "Memory & Storage",
+                desc: "พื้นที่เก็บข้อมูล: แบบชั่วคราวความเร็วสูง (RAM) และแบบถาวร (Storage)",
+                imageUrl: getPlaceholderUrl('memory'),
+                basic: [
+                    { label: "RAM", val: "หน่วยความจำหลัก หายเมื่อปิดเครื่อง เร็วมาก" },
+                    { label: "Storage", val: "HDD/SSD เก็บไฟล์ถาวร" },
+                    { label: "HDD", val: "จานหมุน ราคาถูก จุเยอะ ช้า" },
+                    { label: "SSD", val: "ชิป Flash เร็ว ทนทาน ไม่มีเสียง" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>หน่วยความจำหลัก (Main Memory: RAM)</h4>
+                    <ul>
+                        <li><strong>DDR (Double Data Rate):</strong> เทคโนโลยีมาตรฐาน (DDR4, DDR5) ที่ส่งข้อมูลได้ทั้งขาขึ้นและขาลงของสัญญาณนาฬิกา</li>
+                        <li><strong>Dual-Channel:</strong> การใส่ RAM คู่เพื่อให้มี "ถนน" ขนส่งข้อมูลเพิ่มเป็น 2 เลน เพิ่ม Bandwidth มหาศาล</li>
+                        <li><strong>Timing (CAS Latency - CL):</strong> ค่าความหน่วงในการตอบสนอง (Cycle) ของ RAM ถึงแม้จะ MHz สูง แต่ CL ต่ำก็ยิ่งดี</li>
+                        <li><strong>ECC Memory:</strong> RAM ที่มีความสามารถในการตรวจจับและแก้ไขข้อผิดพลาด (Error Correction) ใช้ใน Server Workstation</li>
+                    </ul>
+
+                    <h4>หน่วยเก็บข้อมูลสำรอง (Storage)</h4>
+                    <ul>
+                        <li><strong>SSD Controller:</strong> ชิปควบคุมการทำงานของ Flash Memory ที่จัดการการเขียน/ลบข้อมูล (Wear-Leveling) เพื่อยืดอายุการใช้งาน</li>
+                        <li><strong>Interface Battle:</strong>
+                            <br>▹ <strong>SATA:</strong> วิ่งผ่าน Controller เก่า ตันที่ ~550 MB/s
+                            <br>▹ <strong>NVMe (PCIe):</strong> วิ่งผ่านเลน PCIe โดยตรง ทำความเร็วได้ 3,500 - 14,000 MB/s โดยใช้โปรโตคอล NVMe</li>
+                        <li><strong>TLC/QLC NAND:</strong> ประเภทของชิปเก็บข้อมูล QLC (Quad-Level Cell) มีความหนาแน่นสูง จุเยอะ ราคาถูก แต่ทนทานและเร็วน้อยกว่า TLC</li>
+                    </ul>
+                `
+            },
+            output: {
+                title: "Output & Graphics (GPU)",
+                desc: "การแสดงผล: จากข้อมูลดิจิทัลสู่ภาพและเสียงที่มนุษย์เข้าใจ",
+                imageUrl: getPlaceholderUrl('output'),
+                basic: [
+                    { label: "Monitor", val: "แสดงภาพ (LCD, LED, OLED)" },
+                    { label: "GPU", val: "การ์ดจอ ประมวลผลภาพ 3D" },
+                    { label: "Printer", val: "แสดงผลลงกระดาษ" },
+                    { label: "Audio", val: "Speaker, Headphones" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>การ์ดแสดงผล (GPU)</h4>
+                    <p>หน่วยประมวลผลที่ออกแบบมาเพื่องานคำนวณแบบขนาน (Parallel Processing) จำนวนมาก โดยใช้สถาปัตยกรรมเฉพาะ เช่น CUDA Cores (NVIDIA) หรือ Stream Processors (AMD)</p>
+                    <ul>
+                        <li><strong>VRAM (Video RAM):</strong> หน่วยความจำเฉพาะของ GPU (GDDR6/X) ใช้เก็บ Texture, Buffer และผลลัพธ์ของ Frame ที่รอแสดงผล</li>
+                        <li><strong>Ray Tracing:</strong> เทคนิคการแสดงผลที่คำนวณเส้นทางของแสงอย่างแม่นยำเพื่อสร้างแสงเงาและการสะท้อนที่สมจริง (ใช้ RT Cores โดยเฉพาะ)</li>
+                        <li><strong>Upscaling Technology (DLSS/FSR):</strong> ใช้ AI หรือ Algorithm พิเศษในการ Render ภาพที่ความละเอียดต่ำแล้วอัปสเกลให้ภาพมีความคมชัดสูงขึ้น เพื่อเพิ่ม Frame Rate</li>
+                    </ul>
+
+                    <h4>Display Technology</h4>
+                    <ul>
+                        <li><strong>Latency:</strong> เวลาหน่วงในการส่งสัญญาณภาพจาก GPU ถึงจอภาพ (Input Lag) ควรต่ำที่สุดสำหรับเกมเมอร์</li>
+                        <li><strong>HDR (High Dynamic Range):</strong> ช่วงความสว่างและสีที่กว้างกว่าจอภาพปกติ ทำให้ภาพมีมิติและสมจริงมากขึ้น</li>
+                    </ul>
+                `
+            },
+            connect: {
+                title: "Motherboard & Connectivity",
+                desc: "เมนบอร์ดและพอร์ตต่างๆ เปรียบเสมือนร่างกายและเส้นประสาท",
+                imageUrl: getPlaceholderUrl('connect'),
+                basic: [
+                    { label: "Mainboard", val: "แผงวงจรหลัก เชื่อมทุกอย่างเข้าด้วยกัน" },
+                    { label: "Ports", val: "USB, HDMI, LAN, Audio" },
+                    { label: "Bus", val: "เส้นทางขนส่งข้อมูล" },
+                    { label: "Chipset", val: "ผู้ช่วย CPU คุมอุปกรณ์ต่อพ่วง" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>เมนบอร์ด (Motherboard Core)</h4>
+                    <p>ศูนย์กลางการสื่อสารของระบบ ควบคุมการจ่ายไฟและการสื่อสารระหว่างอุปกรณ์</p>
+                    <ul>
+                        <li><strong>VRM (Voltage Regulator Module):</strong> วงจรควบคุมแรงดันไฟฟ้าที่จ่ายให้ CPU/RAM/iGPU มีผลต่อความเสถียรและความสามารถในการ Overclocking</li>
+                        <li><strong>Socket:</strong> ฐานรองรับ CPU (LGA ของ Intel มีขาที่บอร์ด, PGA ของ AMD เก่ามีขาที่ CPU)</li>
+                        <li><strong>PCIe Lanes:</strong> ช่องทางข้อมูลความเร็วสูง (Generations 4.0, 5.0) โดยเฉพาะเลน x16 ที่เชื่อมต่อตรงกับ GPU และ M.2 NVMe SSD</li>
+                    </ul>
+
+                    <h4>System Buses & Connectivity</h4>
+                    <ul>
+                        <li><strong>Bus Types:</strong>
+                            <br>▹ <strong>Data Bus:</strong> ขนส่งข้อมูลจริง
+                            <br>▹ <strong>Address Bus:</strong> ระบุที่อยู่ปลายทางในหน่วยความจำ
+                            <br>▹ <strong>Control Bus:</strong> ส่งสัญญาณสั่งการ (Read/Write)</li>
+                        <li><strong>Thunderbolt 4/USB4:</strong> โปรโตคอลพอร์ตเดียวที่รวมเอา PCIe Data, DisplayPort Video และ Power Delivery เข้าไว้ด้วยกัน ให้ Bandwidth สูงสุด 40 Gbps</li>
+                    </ul>
+                `
+            },
+            input: {
+                title: "Input Devices",
+                desc: "อุปกรณ์รับข้อมูล: แปลงการกระทำทางกายภาพเป็นสัญญาณดิจิทัล",
+                imageUrl: getPlaceholderUrl('input'),
+                basic: [
+                    { label: "Keyboard", val: "พิมพ์ข้อความ/คำสั่ง" },
+                    { label: "Mouse", val: "ชี้ตำแหน่ง (Pointing)" },
+                    { label: "Mic", val: "รับเสียง (Analog to Digital)" },
+                    { label: "Scanner", val: "แปลงภาพเป็นไฟล์" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>Input Mechanics</h4>
+                    <p>กลไกเบื้องหลังการรับสัมผัสและการแปลงข้อมูลเข้าสู่ระบบดิจิทัล</p>
+                    <ul>
+                        <li><strong>N-Key Rollover (NKRO):</strong> กลไกในคีย์บอร์ดที่ยอมให้กดปุ่มพร้อมกันได้ไม่จำกัดจำนวน โดยไม่เกิดปัญหา Ghosting หรือการกดปุ่มไม่ติด</li>
+                        <li><strong>Debounce Time:</strong> เวลาสั้นๆ ที่รอหลังจากการกดปุ่มเพื่อป้องกันสัญญาณรบกวน (Bounce) ที่อาจทำให้เกิดการดับเบิลคลิกโดยไม่ตั้งใจ</li>
+                        <li><strong>Mouse Sensors (Optical vs. Laser):</strong> ทั้งสองใช้หลักการจับภาพพื้นผิว แต่ Laser (VCSEL) สามารถทำงานบนพื้นผิวที่ไม่มี Texture ได้ดีกว่า Optical (LED)</li>
+                        <li><strong>Polling Rate:</strong> ความถี่ในการรายงานข้อมูลกลับไปที่ PC (1000Hz = รายงานทุก 1 มิลลิวินาที) มีผลต่อความรู้สึก Latency ในเกม</li>
+                    </ul>
+                `
+            },
+            power: {
+                title: "Power & Cooling",
+                desc: "ระบบไฟและความเย็น: หัวใจและปอดของคอมพิวเตอร์",
+                imageUrl: getPlaceholderUrl('power'),
+                basic: [
+                    { label: "PSU", val: "แปลงไฟ AC เป็น DC จ่ายให้ระบบ" },
+                    { label: "Heatsink", val: "แผงระบายความร้อน" },
+                    { label: "Fan", val: "พัดลมระบายอากาศ" },
+                    { label: "Thermal Paste", val: "ซิลิโคนนำความร้อน" }
+                ],
+                // แก้ไข Nerdy Mode: ลบเลขหัวข้อออกทั้งหมด
+                nerdyHtml: `
+                    <h4>ระบบไฟฟ้า (Power Supply Unit - PSU)</h4>
+                    <p>แปลงไฟบ้าน (AC) เป็นไฟ DC (+12V, +5V, +3.3V) ที่เสถียร เพื่อจ่ายให้ CPU และ GPU โดยตรง</p>
+                    <ul>
+                        <li><strong>80 PLUS Certification:</strong> มาตรฐานประสิทธิภาพการแปลงไฟ (Bronze, Gold, Platinum, Titanium) ยิ่งสูงยิ่งแปลงไฟได้มีประสิทธิภาพ (Efficiency) สูง ลดความร้อนและค่าไฟ</li>
+                        <li><strong>Single Rail vs. Multi Rail:</strong> การออกแบบ +12V Rail. Multi Rail แยกการจ่ายไฟเพื่อป้องกันการดึงไฟเกินจุดเดียว แต่ Single Rail ให้กำลังรวมที่ยืดหยุ่นกว่า</li>
+                        <li><strong>Capacitors:</strong> ตัวเก็บประจุคุณภาพสูง (Japanese Caps) มีผลอย่างมากต่อความคงทนและอายุการใช้งานของ PSU</li>
+                    </ul>
+
+                    <h4>ระบบระบายความร้อน (Thermodynamics)</h4>
+                    <ul>
+                        <li><strong>Heatpipes:</strong> ท่อทองแดงที่มีของเหลวทำงานอยู่ภายใน ใช้หลักการ Phase Change (ของเหลวกลายเป็นไอ และกลั่นตัวเป็นของเหลว) เพื่อนำความร้อนออกอย่างรวดเร็ว (Convection/Conduction)</li>
+                        <li><strong>Airflow Configuration:</strong> การจัดทิศทางลมใน Case (Positive Pressure > Negative Pressure) เพื่อให้การระบายความร้อนมีประสิทธิภาพสูงสุด</li>
+                        <li><strong>TDP (Thermal Design Power):</strong> ค่าสูงสุดของพลังงานความร้อนที่ CPU/GPU ปล่อยออกมาภายใต้โหลดสูงสุด ซึ่งระบบระบายความร้อนต้องสามารถจัดการได้</li>
+                    </ul>
+                `
+            }
+        };
+
+        const guideData = {
+            general: {
+                title: "📚 การใช้งานทั่วไป (General Use & Office)",
+                cpu: "Core i3 / Ryzen 3 (หรือรุ่นล่างของ Core i5 / Ryzen 5)",
+                gpu: "GPU ในตัว (iGPU) เช่น Intel Iris Xe, AMD Radeon Graphics (ไม่ต้องมีการ์ดจอแยก)",
+                tip: "เน้นความเร็วของ SSD (NVMe M.2) และ RAM 16GB (DDR4/DDR5) เป็นหลัก เพื่อความลื่นไหลในการเปิดหลายแอปพร้อมกัน"
+            },
+            creative: {
+                title: "🎨 งานสร้างสรรค์ (Creative Work & Editing)",
+                cpu: "Core i7 / Ryzen 7 (เน้นจำนวน Core ที่ 8+ Cores)",
+                gpu: "การ์ดจอแยก (Discrete GPU) ระดับกลางถึงสูง (เช่น RTX 4060, Radeon RX 7700 XT) ที่มี VRAM 12GB ขึ้นไป",
+                tip: "CPU ที่มี Core เยอะช่วยในการ Render/Export และ GPU ช่วยเร่งความเร็วในการตัดต่อวิดีโอ (Video Editing) และการสร้างโมเดล 3D"
+            },
+            gaming: {
+                title: "🎮 เล่นเกมประสิทธิภาพสูง (High-End Gaming)",
+                cpu: "Core i5 K-Series / Ryzen 5 X-Series หรือ Core i7 / Ryzen 7 (เน้น Clock Speed สูง)",
+                gpu: "การ์ดจอแยก (Discrete GPU) ระดับสูง (เช่น RTX 4070 Ti, Radeon RX 7900 XT) เพื่อรองรับความละเอียด 2K-4K และ Frame Rate สูง",
+                tip: "เกมส่วนใหญ่พึ่งพา Clock Speed ของ CPU และพลังของการ์ดจอ (GPU) อย่างมาก ควรลงทุนกับการ์ดจอให้มากที่สุดเท่าที่งบจะอำนวย"
+            }
+        };
+
+        // --- APP STATE ---
+        let currentComp = 'cpu';
+        let isNerdy = false;
+
+        // --- CORE FUNCTIONS ---
+        function loadComponent(key) {
+            currentComp = key;
+            const data = hardwareData[key];
+
+            // Update Sidebar UI
+            document.querySelectorAll('.component-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-blue-200', 'bg-blue-50', 'text-blue-700');
+                btn.classList.add('border-transparent', 'hover:bg-white', 'text-slate-600');
+            });
+            const activeBtn = document.querySelector(`button[onclick="loadComponent('${key}')"]`);
+            if(activeBtn) {
+                activeBtn.classList.remove('border-transparent', 'hover:bg-white', 'text-slate-600');
+                activeBtn.classList.add('active', 'border-blue-200', 'bg-blue-50', 'text-blue-700');
+            }
+
+            // Update Title
+            const titleEl = document.getElementById('comp-title');
+            titleEl.innerHTML = `<span class="text-2xl mr-2">${getIcon(key)}</span> ${data.title}`;
+
+            // Update Image
+            const imgEl = document.getElementById('comp-image');
+            imgEl.src = data.imageUrl;
+            imgEl.alt = `ภาพตัวอย่าง ${data.title}`;
+
+            // Update Description & Basic Details
+            document.getElementById('comp-desc').innerText = `"${data.desc}"`;
+            
+            const basicContainer = document.getElementById('comp-basic-details');
+            basicContainer.innerHTML = data.basic.map(item => `
+                <div class="bg-white p-4 rounded-xl border border-slate-100 flex flex-col shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase mb-1">${item.label}</span>
+                    <span class="font-medium text-slate-700">${item.val}</span>
+                </div>
+            `).join('');
+
+            // Update Nerdy Content
+            document.getElementById('nerdy-content-text').innerHTML = data.nerdyHtml;
+            
+            // Re-apply display state
+            applyViewMode();
+        }
+
+        function toggleMode() {
+            const toggle = document.getElementById('nerdy-toggle');
+            isNerdy = toggle.checked;
+            
+            // UI Toggle Animation
+            const dot = document.getElementById('toggle-dot');
+            const bg = dot.previousElementSibling;
+            const label = document.getElementById('nerdy-label');
+
+            if (isNerdy) {
+                dot.style.transform = 'translateX(100%)';
+                bg.classList.remove('bg-slate-200', 'group-hover:bg-slate-300');
+                bg.classList.add('bg-blue-600');
+                label.classList.add('text-blue-600');
+                label.classList.remove('text-slate-400');
+            } else {
+                dot.style.transform = 'translateX(0)';
+                bg.classList.add('bg-slate-200', 'group-hover:bg-slate-300');
+                bg.classList.remove('bg-blue-600');
+                label.classList.remove('text-blue-600');
+                label.classList.add('text-slate-400');
+            }
+
+            applyViewMode();
+        }
+
+        function applyViewMode() {
+            const normalView = document.getElementById('normal-view');
+            const nerdyView = document.getElementById('nerdy-view');
+
+            if (isNerdy) {
+                normalView.style.opacity = '0';
+                setTimeout(() => {
+                    normalView.classList.add('hidden');
+                    nerdyView.classList.remove('hidden');
+                    void nerdyView.offsetWidth;
+                    nerdyView.style.opacity = '1';
+                    nerdyView.style.transform = 'translateY(0)';
+                }, 200);
+            } else {
+                nerdyView.style.opacity = '0';
+                nerdyView.style.transform = 'translateY(4px)';
+                setTimeout(() => {
+                    nerdyView.classList.add('hidden');
+                    normalView.classList.remove('hidden');
+                    void normalView.offsetWidth;
+                    normalView.style.opacity = '1';
+                }, 200);
+            }
+        }
+
+        function getIcon(key) {
+            const icons = { cpu: '🧠', memory: '💾', output: '🖥️', connect: '🔌', input: '⌨️', power: '⚡' };
+            return icons[key] || '📦';
+        }
+
+        // --- BUYING GUIDE FUNCTIONS ---
+        function showGuide(category) {
+            const tabs = document.querySelectorAll('.tab-btn');
+            tabs.forEach(btn => {
+                btn.classList.remove('active-tab', 'bg-blue-600', 'text-white');
+                btn.classList.add('text-slate-600', 'hover:text-blue-600');
+            });
+
+            const activeTab = document.querySelector(`.tab-btn[onclick="showGuide('${category}')"]`);
+            if (activeTab) {
+                activeTab.classList.add('active-tab', 'bg-blue-600', 'text-white');
+                activeTab.classList.remove('text-slate-600', 'hover:text-blue-600');
+            }
+
+            const data = guideData[category];
+            const contentDiv = document.getElementById('guide-content-display');
+            contentDiv.innerHTML = `
+                <div class="fade-in grid grid-cols-1 md:grid-cols-2 gap-6 p-4">
+                    <!-- CPU Recommendation -->
+                    <div class="bg-blue-50 p-6 rounded-xl border-l-4 border-blue-600 shadow-md">
+                        <h4 class="text-xl font-bold text-blue-700 flex items-center mb-3">
+                            <span class="text-3xl mr-2">🧠</span> CPU Recommendation
+                        </h4>
+                        <p class="text-slate-700 leading-relaxed">${data.cpu}</p>
+                    </div>
+
+                    <!-- GPU Recommendation -->
+                    <div class="bg-green-50 p-6 rounded-xl border-l-4 border-green-600 shadow-md">
+                        <h4 class="text-xl font-bold text-green-700 flex items-center mb-3">
+                            <span class="text-3xl mr-2">🖼️</span> GPU Recommendation
+                        </h4>
+                        <p class="text-slate-700 leading-relaxed">${data.gpu}</p>
+                    </div>
+                </div>
+
+                <div class="bg-yellow-50 p-6 mt-6 rounded-xl border-l-4 border-yellow-600 shadow-sm">
+                    <h4 class="text-lg font-bold text-yellow-800 flex items-center mb-2">
+                        💡 Key Tip
+                    </h4>
+                    <p class="text-slate-700">${data.tip}</p>
+                </div>
+            `;
+        }
+
+        // --- CHART SETUP ---
+        function initChart() {
+            const ctx = document.getElementById('memoryChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['RAM Speed (คะแนน)', 'Storage Capacity (คะแนน)', 'SSD Speed (คะแนน)', 'Storage Cost (คะแนน)', 'RAM Cost (คะแนน)'],
+                    datasets: [{
+                        label: 'Hardware Attributes',
+                        data: [90, 85, 60, 40, 80],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)', // Blue (RAM)
+                            'rgba(20, 184, 166, 0.8)', // Teal (Storage)
+                            'rgba(168, 85, 247, 0.8)', // Purple (SSD)
+                            'rgba(244, 63, 94, 0.8)',  // Pink (Cost)
+                            'rgba(251, 146, 60, 0.8)'  // Orange (Cost)
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    family: 'Kanit'
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ' ' + context.raw + '/100';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadComponent('cpu');
+            initChart();
+            showGuide('general'); // Load default guide content
+            
+            // Mobile Menu Logic
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                document.getElementById('mobile-menu').classList.toggle('hidden');
+            });
+        });
+
+    </script>
+</body>
+</html>
